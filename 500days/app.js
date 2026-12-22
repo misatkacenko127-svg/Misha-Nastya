@@ -264,18 +264,18 @@ const choice = {};
 function buildPick(id, title, list, onSel, onOk) {
   const s = $(id), box = $('.cards', s), ok = $('.pick-foot .btn', s); $('h1', s).textContent = title; box.textContent = ''; box.classList.remove('has'); ok.disabled = true; let cur = null;
   list.forEach((d, i) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'card'; b.style.setProperty('--i', i); b.innerHTML = ART[d.id] + '<span></span>'; $('span', b).textContent = d.name;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'card'; b.style.setProperty('--i', i); b.innerHTML = ART[d.id] + '<span></span>'; $('span', b).append(Object.assign(document.createElement('b'), { textContent: d.name })); if (d.desc) $('span', b).append(Object.assign(document.createElement('small'), { textContent: d.desc }));
     b.onclick = () => { audioOn(); if (cur === d) return; cur = d; $$('.card', box).forEach(c => { c.classList.toggle('sel', c === b); c.setAttribute('aria-pressed', c === b); }); box.classList.add('has'); ok.disabled = false; sfx.good(i + 1); buzz(20); onSel(d, b); }; box.append(b);
   });
   ok.onclick = () => { if (!cur) return; sfx.win(); burst(W / 2, H * .6, 50, { v: 15 }); onOk(cur); };
 }
 function mood(id) {
-  document.body.classList.toggle('cinema', id === 'movie'); snowK = id === 'walk' ? 5 : 1;
+  snowK = id === 'steps' ? 5 : 1;
 }
 function startDate() {
   buildPick('#s-date', CFG.dateTitle, CFG.dates, (d, b) => {
     mood(d.id); const [x, y] = mid(b);
-    if (d.id === 'gift') burst(x, y, 60, { v: 14, k: 'c' }); else if (d.id === 'skate') burst(x, y, 26, { v: 10, e: '❄️', s: .7 }); else if (d.id === 'movie') burst(x, y, 24, { v: 11, e: '🍿', s: .9 }); else burst(x, y, 20, { v: 9, k: 'h' });
+    const E = { future: '🍂', steps: '☕️', sweet: '🍰', wish: '⭐️' }; burst(x, y, 26, { v: 12, e: E[d.id], s: .9 });
   }, d => { choice.d = d; mood(''); startFood(); });
   show('s-date'); setupRunaway();
 }

@@ -14,7 +14,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 h1,h2{font:700 clamp(28px,8vw,44px)/1.08 Cormorant,serif;text-wrap:balance}
 #world{position:fixed;inset:0;background:linear-gradient(#120e28,#2a1f55 62%,#5a3168)}
 #world::after{content:"";position:absolute;inset:0;background:#0d0920;opacity:0;transition:opacity 1s}
-body.dim #world::after{opacity:.5}body.cinema #world::after{opacity:.88}
+body.dim #world::after{opacity:.5}
 #snow,#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #fx{z-index:60}#snow{position:absolute}
 #town{position:absolute;left:0;right:0;bottom:0;width:100%;height:min(42vh,340px)}
@@ -120,8 +120,9 @@ body.dim #world::after{opacity:.5}body.cinema #world::after{opacity:.88}
 .card{position:relative;padding:0;border-radius:20px;overflow:hidden;background:var(--paper);color:var(--ink);text-align:center;box-shadow:0 6px 0 #d6c3a5,0 16px 30px #0006;transition:transform .45s var(--spring),filter .3s,box-shadow .3s;display:flex;flex-direction:column;opacity:0}
 .on>.cards .card{animation:deal .7s var(--out) both;animation-delay:calc(.25s + var(--i)*.12s)}
 @keyframes deal{0%{opacity:0;translate:0 60vh;rotate:20deg}100%{opacity:1;translate:0 0;rotate:0deg}}
-.card svg{display:block;width:100%;aspect-ratio:4/3}
-.card span{flex:1;display:grid;place-items:center;min-height:56px;padding:8px 10px 10px;font-weight:700;font-size:15.500px;line-height:1.2}
+.card svg{display:block;width:100%;aspect-ratio:4/3;flex:none}
+.card span{flex:1;display:grid;place-items:center;min-height:56px;padding:8px 10px 10px;font-weight:700;font-size:15.500px;line-height:1.2;align-content:center;gap:3px}
+.card b{font-weight:700}.card small{font-size:12.500px;font-weight:600;line-height:1.25;color:#6d5a80}
 .has .card{filter:brightness(.55) saturate(.7);transform:scale(.95)}
 .has .card.sel{filter:none;transform:scale(1.05) rotate(-1.5deg);z-index:2;box-shadow:0 0 0 5px var(--amber),0 20px 44px #000a}
 .card.sel .a-bob{animation:bob 1s ease-in-out infinite}.card.sel .a-shake{animation:shk .5s linear infinite;transform-origin:80px 100px}.card.sel .a-slide{animation:sld 1.6s ease-in-out infinite}.card.sel .a-beat{animation:beat 1s infinite;transform-origin:64px 40px}
@@ -144,4 +145,5 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:15.500px}d
 .t-stamp{position:absolute;right:74px;bottom:-26px;background:#fff7eae0;width:78px;height:78px;border:4px solid var(--berry);border-radius:50%;display:grid;place-items:center;font:700 31px/1 Cormorant,serif;color:var(--berry);opacity:0}
 .on>#ticket .t-stamp{animation:slam .4s 1.15s cubic-bezier(.5,0,.6,1) both}@keyframes slam{0%{opacity:0;transform:scale(5) rotate(20deg)}100%{opacity:.85;transform:rotate(-16deg)}}
 .link{margin-top:22px;padding:8px;color:var(--frost);text-underline-offset:4px}
-@media (max-height:640px){.stamp-date{margin-bottom:24px}.pick h1{font-size:26px;margin-bottom:12px}.card span{min-height:46px;font-size:14px}.cards{gap:10px}.pick-foot{margin-top:16px}}
+@media (max-height:640px){.stamp-date{margin-bottom:24px}.pick h1{font-size:26px;margin-bottom:12px}.card span{min-height:46px;font-size:14px}.cards{gap:10px}.card svg{aspect-ratio:16/10}.card small{font-size:12px}.pick-foot{margin-top:16px}}
+@media (max-height:600px){.pick h1{font-size:21px;margin-bottom:9px}.pick-foot{margin-top:12px}}
