@@ -2,6 +2,23 @@
 <html lang="uk">
   <head>
     <meta charset="UTF-8" />
+    <!-- 500 днів: з 00:00 23.12.2026 сайт відкривається з листа, доки Настя не пройде його до кінця -->
+    <script>
+      (function () {
+        var start = Date.parse('2026-12-23T00:00:00+01:00');
+        function seen() {
+          try { return localStorage.getItem('days500done') || sessionStorage.getItem('days500skip'); } catch (e) { return false; }
+        }
+        function go() { if (!seen()) location.replace('500days/'); }
+        var left = start - Date.now();
+        if (left <= 0) { document.documentElement.classList.add('days500'); go(); }
+        else if (left < 86400000) { setTimeout(go, left + 300); }
+        document.addEventListener('visibilitychange', function () {
+          if (!document.hidden && Date.now() >= start) go();
+        });
+      })();
+    </script>
+    <style>.days500-link { display: none !important; } .days500 .days500-link { display: inline-flex !important; }</style>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Міша і Настя | Перша річниця</title>
     <meta name="description" content="Романтичний сайт до першої річниці відносин Міші та Насті." />
@@ -35,6 +52,7 @@
             <div class="hero-actions">
               <a class="primary-btn" href="map.html">✨ Розпочати історію ♡</a>
               <a class="secondary-btn" href="#story">Далі</a>
+              <a class="secondary-btn days500-link" href="500days/">500 днів ♡</a>
             </div>
 
             <div class="hero-stats" aria-label="Статистика любові">
