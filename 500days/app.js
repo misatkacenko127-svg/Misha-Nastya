@@ -6,6 +6,9 @@ const rnd = (a, b) => a + Math.random() * (b - a), pickOne = a => a[Math.random(
 const Q = new URLSearchParams(location.search), TEST = Q.get('test') === 'misha';
 const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 let W = innerWidth, H = innerHeight;
+// камера: зсув міста, наближення, нахил неба, яскравість
+const CAMS = { 's-envelope': [0, 0, 1, 0, 1], 's-letter': [-14, 70, 1.06, -.05, .92], 's-game': [16, 150, 1.12, -.12, .55], 's-tease': [-10, 0, 1.12, -.02, .95], 's-love': [30, 10, 1.45, .04, .9], 's-date': [18, 110, 1.05, -.1, .75], 's-food': [-18, 110, 1.08, -.1, .75], 's-place': [10, 70, 1.12, -.07, .85], 's-ticket': [0, 60, 1.05, -.05, .85], 's-say': [34, 0, 1.6, .05, .95], 's-hint': [0, 40, 1.15, -.03, .8] };
+const CAM = { sky: 0, amb: 1 };
 
 /* ---------- звук ---------- */
 const song = $('#song'); let muted = false, AC = null, master, noiseBuf;
@@ -63,11 +66,41 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ---------- сніг і частинки ---------- */
+const GL = (() => { // небо: хмари, зорі, місяць і сяйво малює відеокарта
+  const cv = $('#sky'); let g; try { g = cv.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' }); } catch (e) {} if (!g) return null;
+  const fs = `precision highp float;uniform vec2 R;uniform float T,C,A;
+float h(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float F(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n(p);p=p*2.03+vec2(11.7,5.3);a*=.5;}return s;}
+void main(){vec2 u=gl_FragCoord.xy/R;float asp=R.x/R.y;vec2 p=vec2((u.x-.5)*asp,u.y-C);
+vec3 c=mix(vec3(.95,.52,.42),vec3(.62,.24,.46),smoothstep(.1,.34,p.y));c=mix(c,vec3(.25,.13,.40),smoothstep(.26,.58,p.y));c=mix(c,vec3(.055,.045,.15),smoothstep(.5,1.02,p.y));
+vec2 g=p*70.;vec2 id=floor(g);float k=h(id);vec2 o=fract(g)-.5-(vec2(h(id+3.),h(id+7.))-.5)*.6;float st=smoothstep(.10,.0,length(o))*step(.90,k)*(.55+.45*sin(T*1.6+k*90.));c+=st*smoothstep(.36,.75,p.y)*vec3(.9,.92,1.);
+vec2 m=vec2(asp*.24,.845);float d=length(p-m);float disc=smoothstep(.047,.044,d);float cr=F((p-m)*34.);
+float w=sin(p.x*3.+T*.11+F(vec2(p.x*2.,T*.05))*4.);float au=exp(-pow((p.y-.66-w*.06)*9.,2.))*F(vec2(p.x*7.+T*.12,p.y*1.4));c+=au*vec3(.85,.22,.50)*.55;
+c+=vec3(1.,.82,.62)*(.34*exp(-d*6.)+.30*exp(-d*22.));c=mix(c,vec3(1.,.95,.84)*(.80+.28*cr),disc);
+float q=F(vec2(p.x*2.1+T*.016,p.y*5.2-T*.004)+F(p*2.6+T*.012)*.9);float cl=smoothstep(.50,.86,q)*smoothstep(.2,.42,p.y);vec3 lit=mix(vec3(.30,.17,.42),vec3(1.,.74,.66),exp(-d*2.7)*.9+.12*smoothstep(.6,.3,p.y));c=mix(c,lit,cl*.62);
+gl_FragColor=vec4(c*A+(h(gl_FragCoord.xy+T)-.5)*.018,1.);}`;
+  const sh = (t, x) => { const o = g.createShader(t); g.shaderSource(o, x); g.compileShader(o); return o; }, pr = g.createProgram();
+  g.attachShader(pr, sh(g.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}')); g.attachShader(pr, sh(g.FRAGMENT_SHADER, fs)); g.linkProgram(pr);
+  if (!g.getProgramParameter(pr, g.LINK_STATUS)) return null; g.useProgram(pr);
+  g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.bindAttribLocation(pr, 0, 'a');
+  const al = g.getAttribLocation(pr, 'a'); g.enableVertexAttribArray(al); g.vertexAttribPointer(al, 2, g.FLOAT, false, 0, 0);
+  const U = x => g.getUniformLocation(pr, x), uR = U('R'), uT = U('T'), uC = U('C'), uA = U('A'); let cam = 0, amb = 0, slow = 0, q = .6, lt = 0;
+  cv.addEventListener('webglcontextlost', () => { cv.style.display = 'none'; });
+  const size = () => { cv.width = Math.min(900, W * q) | 0; cv.height = cv.width * H / W | 0; g.viewport(0, 0, cv.width, cv.height); };
+  return { size, draw(t) {
+    if (t - lt < 30) return; if (lt && t - lt > 70 && t - lt < 400 && ++slow > 25 && q > .3) { q *= .7; slow = 0; size(); } lt = t;
+    cam += (CAM.sky - cam) * .025; amb += (CAM.amb - amb) * .03; g.uniform2f(uR, cv.width, cv.height); g.uniform1f(uT, t / 1000 + 40); g.uniform1f(uC, cam); g.uniform1f(uA, amb); g.drawArrays(g.TRIANGLES, 0, 3);
+  } };
+})();
+const BOKEH = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), r = x.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fffc'); r.addColorStop(.6, '#fff6'); r.addColorStop(1, '#fff0'); x.fillStyle = r; x.fillRect(0, 0, 64, 64); return c; })();
+(() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), d = x.createImageData(128, 128); for (let i = 0; i < d.data.length; i += 4) { d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.random() * 255; d.data[i + 3] = 26; } x.putImageData(d, 0, 0); $('#grain').style.backgroundImage = `url(${c.toDataURL()})`; })();
 const sc = $('#snow').getContext('2d'), fc = $('#fx').getContext('2d'); let flakes = [], parts = [], snowK = 1;
 function resize() {
   W = innerWidth; H = innerHeight; const d = Math.min(devicePixelRatio || 1, 2);
   for (const c of [sc, fc]) { c.canvas.width = W * d; c.canvas.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); }
-  flakes = Array.from({ length: Math.min(110, W * H / 5200 | 0) }, () => ({ x: rnd(0, W), y: rnd(0, H), r: rnd(.8, 3), p: rnd(0, 6) }));
+  flakes = Array.from({ length: Math.min(130, W * H / 4600 | 0) }, (_, i) => ({ x: rnd(0, W), y: rnd(0, H), r: i < 9 ? rnd(9, 20) : Math.pow(Math.random(), 2) * 2.6 + .6, p: rnd(0, 6) }));
+  if (GL) GL.size();
 }
 const HEART = new Path2D('M0 10C-8 3-11 0-11-4.500-11-10-3-12 0-6 3-12 11-10 11-4.500 11 0 8 3 0 10z');
 const COL = ['#e8365d', '#ff7d97', '#ffb454', '#fff7ea', '#c9d6ff'];
@@ -85,8 +118,9 @@ function loop(t) {
   const dt = Math.min(2.5, (t - last) / 16.67 || 1); last = t;
   sc.clearRect(0, 0, W, H); sc.fillStyle = '#fff';
   for (const f of flakes) {
-    f.y += (.35 + f.r * .32) * dt * snowK; f.x += Math.sin(t / 1400 + f.p) * .35 * dt * (snowK > 2 ? 3 : 1);
-    if (f.y > H + 4) { f.y = -4; f.x = rnd(0, W); }
+    const big = f.r > 8; f.y += (big ? 1.5 + f.r * .05 : .3 + f.r * .34) * dt * snowK; f.x += Math.sin(t / 1400 + f.p) * .35 * dt * (snowK > 2 ? 3 : 1);
+    if (f.y > H + f.r) { f.y = -f.r; f.x = rnd(0, W); }
+    if (big) { sc.globalAlpha = .13; sc.drawImage(BOKEH, f.x - f.r, f.y - f.r, f.r * 2, f.r * 2); continue; }
     sc.globalAlpha = .25 + f.r * .2; sc.beginPath(); sc.arc(f.x, f.y, f.r, 0, 7); sc.fill();
   }
   fc.clearRect(0, 0, W, H);
@@ -99,11 +133,16 @@ function loop(t) {
       fc.restore();
     }
   }
-  stepCards(dt); requestAnimationFrame(loop);
+  if (GL) GL.draw(t); stepCards(dt); requestAnimationFrame(loop);
 }
 const mid = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
 function flash() { const f = $('#flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
-function show(id) { $$('.scene').forEach(s => s.classList.toggle('on', s.id === id)); }
+const world = $('#world');
+function show(id) {
+  const c = CAMS[id] || CAMS['s-envelope']; world.style.setProperty('--cx', c[0] + 'px'); world.style.setProperty('--cy', c[1] + 'px'); world.style.setProperty('--cz', c[2]); CAM.sky = c[3]; CAM.amb = c[4];
+  document.body.classList.toggle('dim', c[4] < .8); document.body.classList.add('cut'); setTimeout(() => document.body.classList.remove('cut'), 750);
+  $$('.scene').forEach(s => s.classList.toggle('on', s.id === id));
+}
 
 /* ---------- 1. конверт ---------- */
 let taps = 0; const env = $('#envelope'), envHint = $('#envHint');
@@ -157,7 +196,7 @@ async function typeLetter() {
   }
   await wait(300); $('#letNext').classList.add('on');
 }
-$('#letNext').onclick = () => { sfx.fly(); initGame(); show('s-game'); document.body.classList.add('dim'); };
+$('#letNext').onclick = () => { sfx.fly(); initGame(); show('s-game'); };
 
 /* ---------- 3. гра ---------- */
 const table = $('#table'), hud = $('#hud'); let cards = [], cw, ch, task = -1, zTop = 10, wrongs = 0, idle = 0, combo = 0, playing = false, area;
@@ -257,7 +296,36 @@ async function finishGame() {
   for (const [i, m] of imgs.entries()) { m.style.opacity = 1; m.style.transform = 'none'; tone(SCALE[i % 8], .2, .3, .12, 'triangle'); await wait(85); }
   await wait(900); hb.classList.add('beat'); const [x, y] = mid(hb); burst(x, y, 90, { v: 18, up: 5 }); flash(); sfx.win(); buzz([40, 60, 40]); $('#collage').classList.add('end');
 }
-$('#gameNext').onclick = () => { sfx.fly(); startDate(); };
+$('#gameNext').onclick = () => { sfx.fly(); startTease(); };
+
+/* ---------- 3½. ти масінька? ---------- */
+let enough = 0, noes = 0, busyT = false; const tz = $('#s-tease'), bear = $('#bear');
+const say = { be: i => { const f = [330, 262][i % 2]; tone(f, 0, .13, .34, 'square', f * .8); tone(f * 2.02, 0, .11, .12, 'sawtooth', f * 1.5); } };
+function startTease(second) {
+  busyT = false; tz.classList.remove('scatter'); bear.setAttribute('class', ''); $('h1', tz).textContent = CFG.teaseTitle; $('#tryNo').textContent = second ? CFG.secondTry : '';
+  $('#tYes').textContent = CFG.teaseYes; $('#tNo').textContent = CFG.teaseNo; $('#tEnough').textContent = CFG.teaseEnough; show('s-tease');
+}
+$('#tYes').onclick = async () => {
+  if (busyT) return; busyT = true; audioOn(); bear.setAttribute('class', 'love'); sfx.win(); buzz([30, 40, 60]); const [x, y] = mid(bear); burst(x, y, 70, { v: 15, k: 'h', s: 1.2 }); await wait(1500); startDate();
+};
+$('#tNo').onclick = async () => {
+  if (busyT) return; busyT = true; noes++; audioOn(); sfx.run(); buzz(30); bear.setAttribute('class', 'tease');
+  $$('.fly', tz).forEach((e, i) => { const a = [-1.6, 2.7, .5, 1.6][i % 4] + rnd(-.4, .4); e.style.setProperty('--fx', Math.cos(a) * W * 1.3 + 'px'); e.style.setProperty('--fy', Math.sin(a) * H * 1.1 + 'px'); e.style.setProperty('--fr', rnd(-200, 200) + 'deg'); });
+  tz.classList.add('scatter'); const box = $('#bebe'), end = performance.now() + 3000; let i = 0;
+  while (performance.now() < end) {
+    const w = document.createElement('span'); w.textContent = CFG.bebe[i % CFG.bebe.length]; w.style.color = COL[i % 5]; w.style.fontSize = Math.min(W * .15, 90) * rnd(.6, 1.15) + 'px'; w.style.setProperty('--r', rnd(-22, 22) + 'deg'); box.append(w);
+    const up = i % 2; w.style.left = rnd(6, Math.max(8, W - w.offsetWidth - 6)) + 'px'; w.style.top = (up ? rnd(.06, .26) : rnd(.68, .88)) * H + 'px'; setTimeout(() => w.remove(), 1150); say.be(i); buzz(12); i++; await wait(170);
+  }
+  await wait(250); bear.setAttribute('class', ''); tz.classList.remove('scatter'); $('#tYes').style.setProperty('--g', Math.min(1.35, 1 + noes * .07)); sfx.paper(); await wait(600); busyT = false;
+};
+$('#tEnough').onclick = async () => {
+  if (busyT) return; busyT = true; audioOn(); if (++enough > 1) { sfx.fly(); return startDate(); }
+  sfx.paper(); const p = $('#loveText'), b = $('#loveNext'); b.textContent = CFG.secondTry; b.classList.remove('on'); p.textContent = ''; const cs = split(CFG.love).map(c => { const s = document.createElement('s'); s.textContent = c; p.append(s); return s; });
+  show('s-love'); await wait(900);
+  for (const s of cs) { s.classList.add('v'); const hrt = /\p{Extended_Pictographic}/u.test(s.textContent); if (hrt) { const [x, y] = mid(s); burst(x, y, 16, { v: 7, k: 'h' }); sfx.good(4); buzz(20); } await wait(hrt ? 260 : s.textContent === ',' ? 260 : 50); }
+  await wait(500); b.classList.add('on');
+};
+$('#loveNext').onclick = () => { sfx.good(3); startTease(true); };
 
 /* ---------- 4–5. вибір ---------- */
 const choice = {};
@@ -280,10 +348,10 @@ function startDate() {
   show('s-date'); setupRunaway();
 }
 function setupRunaway() {
-  const b = $('#runaway'); let n = 0, x, y, busy = false; b.textContent = CFG.runaway[0]; b.style.opacity = 1; b.classList.add('idle');
+  const b = $('#runaway'); let n = 0, x, y, busy = false; b.textContent = CFG.runaway[0]; b.classList.add('idle');
   const put = (r = 0) => { b.style.transform = `translate(${x}px,${y}px) rotate(${r}deg)`; };
   const home = () => { const f = $('#s-date .pick-foot').getBoundingClientRect(); x = (W - b.offsetWidth) / 2; y = Math.min(H - 54, f.bottom + 6); put(); };
-  requestAnimationFrame(() => { home(); requestAnimationFrame(() => b.classList.remove('idle')); });
+  b.style.opacity = 0; setTimeout(() => { home(); b.style.opacity = 1; setTimeout(() => b.classList.remove('idle'), 60); }, 1300);
   const run = e => {
     if (e) e.preventDefault(); if (busy) return; busy = true; setTimeout(() => { busy = false; }, 260);
     audioOn(); burst(x + b.offsetWidth / 2, y + 22, 8, { v: 5, k: 'c', s: .7 }); n++;
@@ -294,17 +362,28 @@ function setupRunaway() {
   b.style.pointerEvents = 'auto'; b.onpointerdown = run; b.onpointerenter = e => { if (e.pointerType === 'mouse') run(e); }; b.onclick = e => { if (e.detail === 0) run(e); };
 }
 function startFood() {
-  buildPick('#s-food', CFG.foodTitle, CFG.foods, d => rain(d.fx), d => { choice.f = d; startTicket(); }); show('s-food');
+  buildPick('#s-food', CFG.foodTitle, CFG.foods, d => rain(d.fx), d => { choice.f = d; startPlace(); }); show('s-food');
+}
+function startPlace() {
+  buildPick('#s-place', CFG.placeTitle, CFG.places, d => rain(d.fx, 18), d => { choice.p = d; startTicket(); }); show('s-place');
 }
 
 /* ---------- 6. квиток ---------- */
 function startTicket() {
-  $('#tDate').textContent = choice.d.name; $('#tFood').textContent = choice.f.name; $('#tArt1').innerHTML = ART[choice.d.id]; $('#tArt2').innerHTML = ART[choice.f.id];
+  $('#tDate').textContent = choice.d.name; $('#tFood').textContent = choice.f.name; $('#tPlace').textContent = choice.p.name; $('#tArt1').innerHTML = ART[choice.d.id]; $('#tArt2').innerHTML = ART[choice.f.id];
   show('s-ticket'); setTimeout(() => { sfx.stamp(); buzz(60); burst(W / 2, H * .45, 60, { v: 15 }); }, 1500);
-  if (!TEST) try { localStorage.setItem('days500done', '1'); } catch (e) {}
+}
+$('#tickNext').onclick = () => { sfx.fly(); startSay(); };
+function startSay() {
+  $('#sayLead').textContent = CFG.sayLead; $('#sayText').textContent = CFG.sayText; const b = $('#said'); b.textContent = CFG.said; show('s-say'); setTimeout(() => { const [x, y] = mid($('#sayText')); burst(x, y, 26, { v: 9, k: 'h' }); sfx.good(4); }, 1100); setTimeout(() => b.classList.add('on'), 2200);
+}
+$('#said').onclick = () => { sfx.win(); startHint(); };
+async function startHint() {
+  $('#hintText').textContent = CFG.hint; show('s-hint'); if (!TEST) try { localStorage.setItem('days500done', '1'); } catch (e) {}
+  await wait(1300); sfx.tap(); buzz(40); $('#s-hint').classList.add('ajar'); await wait(900); $('#s-hint').classList.replace('ajar', 'open'); sfx.burst(); buzz([40, 50, 90]); const [x, y] = mid($('#ward')); await wait(350); burst(x, y, 80, { v: 16, up: 5 }); await wait(500); sfx.win();
 }
 $('#share').onclick = async e => {
-  const b = e.currentTarget, text = CFG.shareText(choice.d.name, choice.f.name);
+  const b = e.currentTarget, text = CFG.shareText(choice.d.name, choice.f.name, choice.p.name.toLowerCase());
   if (navigator.share) { try { await navigator.share({ text }); } catch (x) {} return; }
   try { await navigator.clipboard.writeText(text); b.textContent = 'Скопійовано, встав Міші в чат'; } catch (x) { b.textContent = 'Зроби скріншот для Міші'; }
 };
@@ -314,9 +393,9 @@ $('#home').onclick = () => { try { if (TEST) sessionStorage.setItem('days500skip
 addEventListener('resize', () => { const ow = W; resize(); if (cards.length && ow !== W) { measure(); cards.forEach(clampT); } });
 document.addEventListener('gesturestart', e => e.preventDefault());
 resize(); requestAnimationFrame(loop);
-const s = TEST && Q.get('s');   // для перевірки: &s=letter | game | heart | date | food | ticket
-if (s === 'letter') startLetter(); else if (s === 'game') { initGame(); show('s-game'); document.body.classList.add('dim'); }
-else if (s === 'heart') { initGame(); show('s-game'); $('#gameIntro').classList.add('off'); finishGame(); }
-else if (s === 'date') startDate(); else if (s === 'food') { choice.d = CFG.dates[0]; startFood(); }
-else if (s === 'ticket') { choice.d = CFG.dates[0]; choice.f = CFG.foods[0]; startTicket(); } else show('s-envelope');
+const s = TEST && Q.get('s');   // для перевірки: &s=letter | game | heart | tease | date | food | place | ticket | say | hint
+Object.assign(choice, s ? { d: CFG.dates[0], f: CFG.foods[0], p: CFG.places[0] } : {});
+const jump = { letter: startLetter, game: () => { initGame(); show('s-game'); }, heart: () => { initGame(); show('s-game'); $('#gameIntro').classList.add('off'); finishGame(); }, tease: startTease, date: startDate, food: startFood, place: startPlace, ticket: startTicket, say: startSay, hint: startHint };
+CAM.amb = 1; requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('lit')));
+if (jump[s]) jump[s](); else setTimeout(() => show('s-envelope'), 1500);
 })();
